@@ -361,3 +361,22 @@ def test_skip_reason():
     assert "found nothing to edit" in skip_reason({a}, clean)  # fewer: skip
     assert skip_reason({a, "new"}, clean) is None  # a new broken link appeared: query
     assert skip_reason({a}, {**clean, "clean": False}) is None  # last run edited: query again
+
+
+def test_request_with_retry_survives_connection_errors(monkeypatch):
+    import requests
+
+    import bot
+
+    monkeypatch.setattr(bot.time, "sleep", lambda s: None)
+    calls = []
+
+    class Flaky:
+        def request(self, method, url, **kw):
+            calls.append(url)
+            if len(calls) < 3:
+                raise requests.ConnectionError("refused")
+            return FakeResponse("ok")
+
+    assert bot.request_with_retry(Flaky(), "GET", "https://x").content == b"ok"
+    assert len(calls) == 3

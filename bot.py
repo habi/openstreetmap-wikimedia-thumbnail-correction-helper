@@ -127,11 +127,19 @@ def session() -> requests.Session:
 
 
 def request_with_retry(s: requests.Session, method: str, url: str, *, tries: int = 4, **kw):
-    """Retry on rate limiting / overload with exponential backoff."""
+    """Retry on rate limiting / overload / connection problems with exponential backoff."""
     delay = 30
     timeout = kw.pop("timeout", 360)
     for attempt in range(1, tries + 1):
-        r = s.request(method, url, timeout=timeout, **kw)
+        try:
+            r = s.request(method, url, timeout=timeout, **kw)
+        except (requests.ConnectionError, requests.Timeout) as e:
+            if attempt == tries:
+                raise
+            log(f"  {type(e).__name__} for {url}, retrying in {delay}s")
+            time.sleep(delay)
+            delay *= 2
+            continue
         if r.status_code not in (429, 502, 503, 504) or attempt == tries:
             r.raise_for_status()
             return r
