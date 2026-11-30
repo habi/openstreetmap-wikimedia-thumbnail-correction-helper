@@ -105,3 +105,7 @@ the prompts it was built from, in order.
 ## 24
 
 > Can you assess how many links are broken in Germany?
+
+## 25
+
+> Can you assess how many world-wide?
