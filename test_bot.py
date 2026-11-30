@@ -66,7 +66,8 @@ def test_rejects_everything_else():
         THUMB.replace("/e/e9/", "/a/ab/"),
         # multiple values / trailing junk
         THUMB + ";" + THUMB,
-        THUMB + "?download",
+        THUMB + "?a=1;" + THUMB,
+        THUMB + "/extra",
         "https://example.org/wikipedia/commons/thumb/e/e9/X.jpg/800px-X.jpg",
     ]:
         assert parse_thumb_url(value) is None, value
@@ -332,3 +333,31 @@ def test_comment_text_explains_without_blame():
     assert "the link on this element was updated" in comment_text(late)
     assert "the links on these elements were updated" in text
     assert "the bot's changeset" in comment_text(late)
+
+
+def test_trailing_query_is_ignored():
+    for suffix in ("?20140418104338", "?uselang=fr", "?download", "?"):
+        assert parse_thumb_url(THUMB + suffix) == Thumb(NAME, 800), suffix
+
+
+def test_looks_fixable():
+    from bot import looks_fixable
+
+    assert looks_fixable(THUMB)
+    assert looks_fixable(THUMB + "?20140418104338")
+    assert not looks_fixable(THUMB.replace("800px", "960px"))  # standard width, works
+    assert not looks_fixable(ARAL)  # SVG, flagged instead
+    assert not looks_fixable("https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/X.jpg/800px-X.jpg")
+
+
+def test_skip_reason():
+    from bot import skip_reason
+
+    a, b = THUMB, THUMB.replace("800px", "1024px")
+    assert skip_reason(None, None) is None  # taginfo unreachable: query
+    assert "no broken" in skip_reason(set(), None)
+    assert skip_reason({a}, None) is None  # first run in this area
+    clean = {"clean": True, "fixable": [a, b], "time": "2026-11-30T12:00:00Z"}
+    assert "found nothing to edit" in skip_reason({a}, clean)  # fewer: skip
+    assert skip_reason({a, "new"}, clean) is None  # a new broken link appeared: query
+    assert skip_reason({a}, {**clean, "clean": False}) is None  # last run edited: query again

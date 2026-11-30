@@ -109,3 +109,7 @@ the prompts it was built from, in order.
 ## 25
 
 > Can you assess how many world-wide?
+
+## 26
+
+> Drop the URL suffixes and make the bot check taginfo first, to make it as "cheap" as possible on OSM infrastructure.

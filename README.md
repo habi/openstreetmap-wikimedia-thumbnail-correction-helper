@@ -66,6 +66,9 @@ Only `image=*` values that are **exactly one** URL of the form
 - the thumbnail is broken: its width is not a standard width, or it is wider than
   the original bitmap.
 
+A trailing query such as `?20140418104338` or `?uselang=fr` is ignored; the whole
+value is replaced anyway.
+
 It leaves alone working thumbnails, original-file links (`/commons/<h>/<hh>/…`),
 other wikis (`/wikipedia/de/…`), multiple values (`;`), other keys (`image:*`, …)
 and anything it can't parse. An existing `wikimedia_commons=*` is never changed;
@@ -129,6 +132,13 @@ the broken links were added in that window, and none after 2026-04-23.
 
 ## Keeping load low
 
+- **taginfo first**: every run starts by asking
+  [taginfo](https://taginfo.openstreetmap.org) (a daily snapshot of all tag values,
+  a few small requests) for all Commons thumbnail values in `image=*`. If none of
+  them is broken, or if the last run in this area found nothing to edit and taginfo
+  lists no new broken link since, the run stops there, without any request to
+  Overpass, the OSM API or Commons. The last run's result is kept in the Actions
+  cache (`state.json`).
 - **Overpass**: one query per run, limited to a country (`AREA`, default `CH`),
   `out tags center;` only (tags plus one point per element, no full geometry).
   Retries with backoff on 429/5xx. Runs every 4 hours.
@@ -156,7 +166,7 @@ takes the next group. The log and the run summary show the area, with a map link
 
 ```sh
 pip install -r requirements.txt
-python bot.py --area CH --max-edits 50 --report report.json   # dry run
+python bot.py --area CH --max-edits 50 --report report.json --state state.json   # dry run
 OSM_ACCESS_TOKEN=… python bot.py --area CH --apply           # upload
 pytest -q
 ```

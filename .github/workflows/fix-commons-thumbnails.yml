@@ -44,6 +44,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      # The bot remembers whether the last run found anything to do, to skip needless
+      # Overpass queries (see "taginfo pre-check" in bot.py).
+      - uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: bot-state-${{ github.run_id }}
+          restore-keys: bot-state-
       - name: Run bot
         env:
           OSM_ACCESS_TOKEN: ${{ secrets.OSM_ACCESS_TOKEN }}
@@ -54,8 +61,13 @@ jobs:
           APPLY: ${{ (github.event_name == 'schedule' && (vars.BOT_ENABLED == 'true' || secrets.BOT_ENABLED == 'true')) || inputs.apply == true }}
         # Every decision is in the log; the run's summary page has a table of all edits.
         run: |
-          python bot.py --area "$AREA" --max-edits "$MAX_EDITS" --report report.json \
+          python bot.py --area "$AREA" --max-edits "$MAX_EDITS" --report report.json --state state.json \
             $([ "$APPLY" = "true" ] && echo --apply)
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('state.json') != ''
+        with:
+          path: state.json
+          key: bot-state-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -73,6 +73,7 @@ USER_AGENT = f"owtch@{commit_hash()} ({REPO_URL})"
 OVERPASS_URL = os.environ.get("OVERPASS_URL", "https://overpass-api.de/api/interpreter")
 OSM_API = os.environ.get("OSM_API", "https://api.openstreetmap.org/api/0.6")
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+TAGINFO_API = "https://taginfo.openstreetmap.org/api/4/key/values"
 # Name Suggestion Index (https://github.com/osmlab/name-suggestion-index), current major version
 NSI_URL = "https://cdn.jsdelivr.net/npm/name-suggestion-index@8/dist/json/nsi.min.json"
 
@@ -150,8 +151,9 @@ class Thumb:
 
 
 def parse_thumb_url(url: str) -> Thumb | None:
-    """Return file name and width of a Commons thumbnail URL, else None."""
-    m = THUMB_RE.match(url.strip())
+    """Return file name and width of a Commons thumbnail URL, else None. A trailing
+    query such as ?20140418104338 or ?uselang=fr is ignored."""
+    m = THUMB_RE.match(re.sub(r"\?[^/?#;]*$", "", url.strip()))
     if not m:
         return None
     w = WIDTH_RE.search(unquote(m["thumb"]))
@@ -347,6 +349,72 @@ def compact_group(points: dict, k: int) -> list:
         keys, key=lambda key: (points[key][0] - lat) ** 2 + ((points[key][1] - lon) * scale) ** 2
     )[:k]
     return min((best, nearest), key=lambda g: bbox_size(bbox(points[key] for key in g)))
+
+
+# --- taginfo pre-check ---------------------------------------------------------
+#
+# taginfo has a daily snapshot of all image=* values. Asking it first (a few small
+# requests, no load on Overpass or the OSM API) tells whether there is anything to
+# do at all, and whether new broken links appeared since the last run.
+
+
+def looks_fixable(value: str) -> bool:
+    """A broken (non-standard width) thumbnail of a non-SVG file, from the URL alone."""
+    t = parse_thumb_url(value)
+    return bool(t) and not is_svg(t) and t.width not in STANDARD_WIDTHS
+
+
+def taginfo_fixable(s: requests.Session) -> set[str] | None:
+    """All image=* values in OSM that look like fixable broken thumbnails, or None if
+    taginfo can't be reached."""
+    values, page = [], 1
+    try:
+        while True:
+            params = {"key": "image", "query": "commons/thumb", "rp": 999, "page": page,
+                      "sortname": "value", "sortorder": "asc"}
+            data = request_with_retry(s, "GET", TAGINFO_API, params=params, timeout=60).json()
+            values += [v["value"] for v in data["data"]]
+            if not data["data"] or len(values) >= data["total"]:
+                break
+            page += 1
+            time.sleep(1)
+    except (requests.RequestException, ValueError, KeyError) as e:
+        log(f"Could not ask taginfo ({e}), querying Overpass anyway")
+        return None
+    fixable = {v for v in values if looks_fixable(v)}
+    log(
+        f"taginfo (data until {data.get('data_until', '?')[:10]}): {len(values)} Commons thumbnail "
+        f"values in image=*, {len(fixable)} of them broken and fixable"
+    )
+    return fixable
+
+
+def load_state(path: str | None) -> dict:
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (TypeError, OSError, ValueError):
+        return {}
+
+
+def save_state(path: str | None, state: dict):
+    if path:
+        with open(path, "w") as f:
+            json.dump(state, f)
+
+
+def skip_reason(fixable: set[str] | None, last: dict | None) -> str | None:
+    """Why the Overpass query can be skipped this run, or None if it is needed."""
+    if fixable is None:
+        return None
+    if not fixable:
+        return "taginfo lists no broken Commons thumbnail links anywhere"
+    if last and last.get("clean") and fixable <= set(last.get("fixable", [])):
+        return (
+            f"the last run in this area ({last.get('time', '?')[:16]}) found nothing to edit, "
+            "and taginfo lists no new broken links since"
+        )
+    return None
 
 
 # --- Commons ----------------------------------------------------------------
@@ -850,6 +918,7 @@ def main(argv=None) -> int:
     )
     p.add_argument("--max-edits", type=int, default=int(os.environ.get("MAX_EDITS", 100)))
     p.add_argument("--report", help="write planned edits as JSON to this file")
+    p.add_argument("--state", help="file to remember the last run's result in, to skip needless queries")
     args = p.parse_args(argv)
 
     token = os.environ.get("OSM_ACCESS_TOKEN")
@@ -861,7 +930,24 @@ def main(argv=None) -> int:
     # Also checked on dry runs (if set), so a new token can be tested without editing.
     if token and not check_token(s, token):
         return 2
+
+    state = load_state(args.state)
+    fixable = taginfo_fixable(s)
+    reason = skip_reason(fixable, state.get(args.area))
+    if reason:
+        log(f"Nothing to do, no Overpass query: {reason}.")
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+                f.write(f"## Commons thumbnail fix: area `{args.area}`\n\nNothing to do, no Overpass query: {reason}.\n")
+        return 0
+
     report = plan_edits(s, find_candidates(s, args.area), args.max_edits)
+    state[args.area] = {
+        "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "clean": not report.edits,
+        "fixable": sorted(fixable or []),
+    }
+    save_state(args.state, state)
     edits = report.edits
 
     log_group(f"Left alone, thumbnail still works ({len(report.working)})", report.working)
