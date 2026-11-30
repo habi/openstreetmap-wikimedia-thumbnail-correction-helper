@@ -97,3 +97,11 @@ the prompts it was built from, in order.
 ## 22
 
 > Starting in the action log and summary where a comment would happen is great. The wording should absolutely not lay any blame on the editing person, but notify them of the change at Wikimedia Commons. Are there any links added that were already broken? Otherwise the cutoff of a year *before* the change took effect is a good date.
+
+## 23
+
+> Are there images that map to wikimedia_commons and are added recently?
+
+## 24
+
+> Can you assess how many links are broken in Germany?
