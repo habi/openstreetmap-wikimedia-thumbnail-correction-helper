@@ -11,10 +11,10 @@ on:
         default: false
       area:
         description: 'ISO3166-1 country code, or "world"'
-        default: "CH"
+        default: "DE"
       max_edits:
         description: "Maximum number of edits"
-        default: "100"
+        default: "25"
 
 concurrency:
   group: osm-bot
