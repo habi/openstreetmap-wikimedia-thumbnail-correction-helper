@@ -929,10 +929,10 @@ def main(argv=None) -> int:
     p.add_argument("--apply", action="store_true", help="actually upload the edits to OSM")
     p.add_argument(
         "--area",
-        default=os.environ.get("AREA", "CH"),
-        help='ISO3166-1 country code to restrict the Overpass query to (default CH, "world" = worldwide)',
+        default=os.environ.get("AREA", "DE"),
+        help='ISO3166-1 country code to restrict the Overpass query to (default DE, "world" = worldwide)',
     )
-    p.add_argument("--max-edits", type=int, default=int(os.environ.get("MAX_EDITS", 100)))
+    p.add_argument("--max-edits", type=int, default=int(os.environ.get("MAX_EDITS", 25)))
     p.add_argument("--report", help="write planned edits as JSON to this file")
     p.add_argument("--state", help="file to remember the last run's result in, to skip needless queries")
     args = p.parse_args(argv)
