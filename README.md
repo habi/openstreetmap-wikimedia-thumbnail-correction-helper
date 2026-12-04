@@ -139,7 +139,7 @@ the broken links were added in that window, and none after 2026-04-23.
   lists no new broken link since, the run stops there, without any request to
   Overpass, the OSM API or Commons. The last run's result is kept in the Actions
   cache (`state.json`).
-- **Overpass**: one query per run, limited to a country (`AREA`, default `CH`),
+- **Overpass**: one query per run, limited to a country (`AREA`, default `DE`),
   `out tags center;` only (tags plus one point per element, no full geometry).
   Retries with backoff on 429/5xx. Runs every 4 hours.
 - **Wikimedia**: whether a thumbnail works comes from its width, so no thumbnail is
@@ -147,7 +147,7 @@ the broken links were added in that window, and none after 2026-04-23.
   time with a 1 s pause, `maxlag=5`, and a descriptive User-Agent, and only for
   the files of the group edited in this run (see below).
 - **OSM API**: multi-fetch (`/nodes?nodes=…`) of only the elements that will be
-  edited, one changeset per run, at most `MAX_EDITS` (default 100) edits.
+  edited, one changeset per run, at most `MAX_EDITS` (default 25) edits.
 
 ## Small changesets
 
