@@ -81,6 +81,8 @@ CHANGESET_COMMENT = (
     "Fix broken Wikimedia Commons thumbnail URLs in image=*: link the file description "
     "page on Commons, or move it to wikimedia_commons=* where that is not set yet"
 )
+DISCUSSION_URLS = "https://c.osm.org/t/148079;https://c.osm.org/t/150816"
+DOCUMENTATION_URL = "https://wiki.openstreetmap.org/wiki/Automated_edits/Habi/Bots"
 
 # The whole value must be exactly one Commons thumbnail URL. The file name is taken
 # from the directory segment, not the last segment, as thumbnail names vary
@@ -878,20 +880,26 @@ def check_token(s: requests.Session, token: str) -> bool:
     return True
 
 
+def changeset_tags() -> dict[str, str]:
+    tags = {
+        "comment": CHANGESET_COMMENT,
+        "created_by": USER_AGENT,
+        "bot": "yes",
+        "discussion_before_edit": DISCUSSION_URLS,
+        "osm_wiki_documentation_page": DOCUMENTATION_URL,
+    }
+    if os.environ.get("CHANGESET_DESCRIPTION_URL"):
+        tags["description"] = os.environ["CHANGESET_DESCRIPTION_URL"]
+    return tags
+
+
 def upload(s: requests.Session, edits: list[Edit], token: str) -> int:
     s.headers["Authorization"] = f"Bearer {token}"
     xml_headers = {"Content-Type": "text/xml; charset=utf-8"}
 
     cs = ET.Element("osm")
     changeset = ET.SubElement(cs, "changeset")
-    tags = {
-        "comment": CHANGESET_COMMENT,
-        "created_by": USER_AGENT,
-        "bot": "yes",
-    }
-    if os.environ.get("CHANGESET_DESCRIPTION_URL"):
-        tags["description"] = os.environ["CHANGESET_DESCRIPTION_URL"]
-    for k, v in tags.items():
+    for k, v in changeset_tags().items():
         ET.SubElement(changeset, "tag", k=k, v=v)
     r = s.put(f"{OSM_API}/changeset/create", data=ET.tostring(cs), headers=xml_headers, timeout=60)
     r.raise_for_status()

@@ -113,3 +113,7 @@ the prompts it was built from, in order.
 ## 26
 
 > Drop the URL suffixes and make the bot check taginfo first, to make it as "cheap" as possible on OSM infrastructure.
+
+## 27
+
+> Please add `discussion_before_edit=https://c.osm.org/t/148079;https://c.osm.org/t/150816` and `osm_wiki_dodumentation_page=https://wiki.openstreetmap.org/wiki/Automated_edits/Habi/Bots` to the changeset tags of the bot, in addition to the already present `created_by`

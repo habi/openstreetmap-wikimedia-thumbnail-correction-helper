@@ -162,6 +162,19 @@ any request to Commons: the broken links are ordered along a
 Thumbnails in standard widths are only checked inside that box. The next run
 takes the next group. The log and the run summary show the area, with a map link.
 
+## Changeset tags
+
+Every changeset carries
+
+```
+created_by=owtch@<commit> (https://github.com/habi/openstreetmap-wikimedia-thumbnail-correction-helper)
+bot=yes
+discussion_before_edit=https://c.osm.org/t/148079;https://c.osm.org/t/150816
+osm_wiki_documentation_page=https://wiki.openstreetmap.org/wiki/Automated_edits/Habi/Bots
+```
+
+plus `comment=*`, and `description=*` if `CHANGESET_DESCRIPTION_URL` is set.
+
 ## Running locally
 
 ```sh

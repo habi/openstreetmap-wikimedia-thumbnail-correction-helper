@@ -380,3 +380,13 @@ def test_request_with_retry_survives_connection_errors(monkeypatch):
 
     assert bot.request_with_retry(Flaky(), "GET", "https://x").content == b"ok"
     assert len(calls) == 3
+
+
+def test_changeset_tags():
+    from bot import changeset_tags
+
+    tags = changeset_tags()
+    assert tags["created_by"].startswith("owtch@")
+    assert tags["discussion_before_edit"] == "https://c.osm.org/t/148079;https://c.osm.org/t/150816"
+    assert tags["osm_wiki_documentation_page"] == "https://wiki.openstreetmap.org/wiki/Automated_edits/Habi/Bots"
+    assert all(len(v) <= 255 for v in tags.values())
